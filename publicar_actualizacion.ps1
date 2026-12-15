@@ -1,4 +1,4 @@
-﻿param(
+param(
     [Parameter(Mandatory = $true)]
     [string]$Version,
 
@@ -24,8 +24,10 @@ $iss = Get-Content "installer_script.iss" -Raw
 $iss = $iss -replace '#define MyAppVersion "[^"]+"', "#define MyAppVersion `"$Version`""
 Set-Content "installer_script.iss" -Value $iss -Encoding UTF8
 
-Write-Host "2. Publicando aplicación en modo Release (win-x64)..." -ForegroundColor Cyan
-dotnet publish -c Release -r win-x64 --self-contained false
+Write-Host "2. Publicando aplicación autónoma en modo Release (win-x64 self-contained)..." -ForegroundColor Cyan
+$publishDir = "bin\Release\net10.0-windows\win-x64\publish"
+if (Test-Path $publishDir) { Remove-Item -Recurse -Force $publishDir }
+dotnet publish -c Release -r win-x64 --self-contained true
 if ($LASTEXITCODE -ne 0) { throw "Error en dotnet publish" }
 
 Write-Host "3. Compilando instalador con Inno Setup..." -ForegroundColor Cyan

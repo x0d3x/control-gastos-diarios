@@ -18,6 +18,7 @@
     </Window.DataContext>
 
     <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis"/>
         <DataTemplate DataType="{x:Type vm:DashboardViewModel}">
             <views:DashboardView />
         </DataTemplate>
@@ -62,11 +63,41 @@
 
         <!-- Main Content Area -->
         <Border Grid.Column="1" Background="{StaticResource BackgroundBrush}">
-            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-                <Border Padding="30" MinHeight="600">
-                    <ContentControl Content="{Binding CurrentViewModel}" VerticalContentAlignment="Stretch" HorizontalContentAlignment="Stretch"/>
+            <DockPanel>
+                <!-- Aviso automático cuando existe una nueva versión en GitHub -->
+                <Border DockPanel.Dock="Top"
+                        Background="#FEF3C7"
+                        BorderBrush="#F59E0B"
+                        BorderThickness="0,0,0,1"
+                        Padding="20,10"
+                        Visibility="{Binding HasPendingUpdate, Converter={StaticResource BoolToVis}}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0"
+                                   Text="{Binding PendingUpdateMessage}"
+                                   Foreground="#92400E"
+                                   FontSize="13"
+                                   FontWeight="SemiBold"
+                                   VerticalAlignment="Center"/>
+                        <Button Grid.Column="1"
+                                Content="⬇️ Actualizar Ahora"
+                                Style="{StaticResource ModernButton}"
+                                Background="#D97706"
+                                Command="{Binding CheckUpdatesCommand}"
+                                Padding="14,6"
+                                Margin="15,0,0,0"/>
+                    </Grid>
                 </Border>
-            </ScrollViewer>
+
+                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                    <Border Padding="30" MinHeight="600">
+                        <ContentControl Content="{Binding CurrentViewModel}" VerticalContentAlignment="Stretch" HorizontalContentAlignment="Stretch"/>
+                    </Border>
+                </ScrollViewer>
+            </DockPanel>
         </Border>
     </Grid>
 </Window>

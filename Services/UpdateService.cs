@@ -32,16 +32,21 @@ namespace ControlGastosDiarios.Services
         {
             var client = new HttpClient
             {
-                Timeout = TimeSpan.FromMinutes(5)
+                Timeout = TimeSpan.FromMinutes(10)
             };
             client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("ControlGastosDiarios", "1.0"));
             client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
+            client.DefaultRequestHeaders.CacheControl = new CacheControlHeaderValue
+            {
+                NoCache = true,
+                NoStore = true
+            };
             return client;
         }
 
         public static Version GetCurrentVersion()
         {
-            var raw = Assembly.GetExecutingAssembly().GetName().Version ?? new Version(2, 7, 0);
+            var raw = Assembly.GetExecutingAssembly().GetName().Version ?? new Version(2, 7, 1);
             return NormalizeVersion(raw);
         }
 
@@ -92,8 +97,14 @@ namespace ControlGastosDiarios.Services
             Version current = GetCurrentVersion();
             string currentText = GetCurrentVersionString();
 
-            string url = $"https://api.github.com/repos/{RepoOwner}/{RepoName}/releases/latest";
-            using var response = await Http.GetAsync(url);
+            // Cache-busting timestamp ensures newly published GitHub Releases are detected immediately when the client presses the button
+            long ts = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            string url = $"https://api.github.com/repos/{RepoOwner}/{RepoName}/releases/latest?t={ts}";
+
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
+            request.Headers.CacheControl = new CacheControlHeaderValue { NoCache = true, NoStore = true };
+
+            using var response = await Http.SendAsync(request);
 
             if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
             {
@@ -162,10 +173,10 @@ namespace ControlGastosDiarios.Services
             if (string.IsNullOrWhiteSpace(updateInfo.DownloadUrl))
                 throw new InvalidOperationException("No se encontró el instalador en la versión publicada.");
 
-            // 1. Respaldo preventivo automático de la base de datos local antes de actualizar
+            // 1. Respaldo preventivo automático de la base de datos local del cliente antes de actualizar
             await DbContext.BackupDatabaseAsync("pre_actualizacion");
 
-            // 2. Descargar el instalador en carpeta temporal
+            // 2. Descargar el nuevo instalador desde GitHub Releases a carpeta temporal del cliente
             string tempDir = Path.Combine(Path.GetTempPath(), "ControlGastosDiarios_Update");
             if (!Directory.Exists(tempDir))
                 Directory.CreateDirectory(tempDir);
@@ -209,36 +220,45 @@ namespace ControlGastosDiarios.Services
             }
 
             var fileInfo = new FileInfo(installerPath);
-            if (!fileInfo.Exists || fileInfo.Length < 50_000)
-                throw new IOException("El archivo de actualización descargado está incompleto o dañado.");
+            if (!fileInfo.Exists || fileInfo.Length < 100_000)
+                throw new IOException("El instalador descargado está incompleto o dañado.");
 
-            // 3. Crear script temporal que espera el cierre de la app, instala silenciosamente y vuelve a abrir la app actualizada
+            // 3. Script autónomo de Windows PowerShell (incluido de fábrica en todo Windows 10/11):
+            //    Espera a que el proceso actual (PID) cierre por completo y libere sus librerías,
+            //    ejecuta el nuevo instalador silenciosamente y vuelve a abrir la aplicación actualizada.
+            int currentPid = Process.GetCurrentProcess().Id;
             string installedExePath = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "Control de Gastos Diarios",
                 "ControlGastosDiarios.exe");
 
             string currentExePath = Environment.ProcessPath ?? installedExePath;
-            string cmdPath = Path.Combine(tempDir, "aplicar_actualizacion.cmd");
+            string ps1Path = Path.Combine(tempDir, "aplicar_actualizacion.ps1");
 
-            var script = new StringBuilder();
-            script.AppendLine("@echo off");
-            script.AppendLine("chcp 65001 >nul");
-            script.AppendLine("timeout /t 2 /nobreak >nul");
-            script.AppendLine($"start \"\" /wait \"{installerPath}\" /SILENT /SP- /SUPPRESSMSGBOXES /CLOSEAPPLICATIONS /NORESTART");
-            script.AppendLine($"if exist \"{installedExePath}\" (");
-            script.AppendLine($"    start \"\" \"{installedExePath}\"");
-            script.AppendLine(") else (");
-            script.AppendLine($"    start \"\" \"{currentExePath}\"");
-            script.AppendLine(")");
-            script.AppendLine("del \"%~f0\"");
+            string escapedInstaller = installerPath.Replace("'", "''");
+            string escapedInstalledExe = installedExePath.Replace("'", "''");
+            string escapedCurrentExe = currentExePath.Replace("'", "''");
 
-            await File.WriteAllTextAsync(cmdPath, script.ToString(), new UTF8Encoding(false));
+            var psScript = new StringBuilder();
+            psScript.AppendLine("$ErrorActionPreference = 'SilentlyContinue'");
+            psScript.AppendLine($"Wait-Process -Id {currentPid} -Timeout 20");
+            psScript.AppendLine("Start-Sleep -Milliseconds 800");
+            psScript.AppendLine($"Start-Process -FilePath '{escapedInstaller}' -ArgumentList '/SILENT','/SP-','/SUPPRESSMSGBOXES','/CLOSEAPPLICATIONS','/NORESTART' -Wait");
+            psScript.AppendLine("Start-Sleep -Milliseconds 500");
+            psScript.AppendLine($"if (Test-Path -LiteralPath '{escapedInstalledExe}') {{");
+            psScript.AppendLine($"    Start-Process -FilePath '{escapedInstalledExe}'");
+            psScript.AppendLine("} elseif (Test-Path -LiteralPath '{escapedCurrentExe}') {");
+            psScript.AppendLine($"    Start-Process -FilePath '{escapedCurrentExe}'");
+            psScript.AppendLine("}");
+            psScript.AppendLine($"Remove-Item -LiteralPath '{escapedInstaller}' -Force");
+            psScript.AppendLine("Remove-Item -LiteralPath $MyInvocation.MyCommand.Path -Force");
+
+            await File.WriteAllTextAsync(ps1Path, psScript.ToString(), new UTF8Encoding(true));
 
             Process.Start(new ProcessStartInfo
             {
-                FileName = "cmd.exe",
-                Arguments = $"/c \"\"{cmdPath}\"\"",
+                FileName = "powershell.exe",
+                Arguments = $"-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File \"{ps1Path}\"",
                 CreateNoWindow = true,
                 UseShellExecute = false,
                 WorkingDirectory = tempDir

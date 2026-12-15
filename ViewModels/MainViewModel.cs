@@ -21,6 +21,14 @@ namespace ControlGastosDiarios.ViewModels
         [ObservableProperty]
         private bool _isUpdating;
 
+        [ObservableProperty]
+        private bool _hasPendingUpdate;
+
+        [ObservableProperty]
+        private string _pendingUpdateMessage = string.Empty;
+
+        private string? _detectedLatestVersion;
+
         public string CurrentVersionDisplay => $"Versión {UpdateService.GetCurrentVersionString()}";
 
         public MainViewModel()
@@ -145,6 +153,42 @@ namespace ControlGastosDiarios.ViewModels
             _currentViewModel = new DashboardViewModel();
 
             CheckUpdatesCommand = new AsyncRelayCommand(CheckAndApplyUpdatesAsync);
+
+            // Monitoreo silencioso en segundo plano para notificar automáticamente al cliente cuando haya una nueva versión en GitHub
+            _ = MonitorUpdatesInBackgroundAsync();
+        }
+
+        private async Task MonitorUpdatesInBackgroundAsync()
+        {
+            while (true)
+            {
+                try
+                {
+                    if (!IsUpdating)
+                    {
+                        var info = await _updateService.CheckForUpdatesAsync();
+                        if (info.IsUpdateAvailable)
+                        {
+                            _detectedLatestVersion = info.LatestVersionText;
+                            System.Windows.Application.Current?.Dispatcher?.Invoke(() =>
+                            {
+                                HasPendingUpdate = true;
+                                PendingUpdateMessage = $"🔔 ¡Nueva actualización disponible (v{info.LatestVersionText})! Presione el botón para actualizar el software.";
+                                if (!IsUpdating)
+                                {
+                                    UpdateButtonText = $"🔔 Actualizar (v{info.LatestVersionText})";
+                                }
+                            });
+                        }
+                    }
+                }
+                catch
+                {
+                    // Silencioso en segundo plano si no hay internet momentáneamente
+                }
+
+                await Task.Delay(TimeSpan.FromMinutes(15));
+            }
         }
 
         private async Task CheckAndApplyUpdatesAsync()
@@ -160,6 +204,8 @@ namespace ControlGastosDiarios.ViewModels
 
                 if (!info.IsUpdateAvailable)
                 {
+                    HasPendingUpdate = false;
+                    _detectedLatestVersion = null;
                     System.Windows.MessageBox.Show(
                         $"El software ya está actualizado a la última versión disponible (v{info.CurrentVersionText}).",
                         "Sin Actualizaciones Pendientes",
@@ -167,6 +213,10 @@ namespace ControlGastosDiarios.ViewModels
                         System.Windows.MessageBoxImage.Information);
                     return;
                 }
+
+                HasPendingUpdate = true;
+                _detectedLatestVersion = info.LatestVersionText;
+                PendingUpdateMessage = $"🔔 ¡Nueva actualización disponible (v{info.LatestVersionText})! Presione el botón para actualizar el software.";
 
                 string notesSection = string.IsNullOrWhiteSpace(info.ReleaseNotes)
                     ? string.Empty
@@ -208,7 +258,9 @@ namespace ControlGastosDiarios.ViewModels
             finally
             {
                 IsUpdating = false;
-                UpdateButtonText = "🔄 Actualizar Software";
+                UpdateButtonText = HasPendingUpdate && !string.IsNullOrWhiteSpace(_detectedLatestVersion)
+                    ? $"🔔 Actualizar (v{_detectedLatestVersion})"
+                    : "🔄 Actualizar Software";
             }
         }
 
