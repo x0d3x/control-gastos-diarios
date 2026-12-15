@@ -1,0 +1,19 @@
+# Build & output directories
+bin/
+obj/
+installer/
+publish/
+scratch/
+.vs/
+.vscode/
+
+# Private local spreadsheets, databases, and financial reports (never upload)
+*.xlsx
+*.XLSX
+*.xls
+*.csv
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+reconciliacion_analisis.md

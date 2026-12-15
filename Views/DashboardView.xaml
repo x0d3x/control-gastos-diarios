@@ -1,0 +1,166 @@
+<UserControl x:Class="ControlGastosDiarios.Views.DashboardView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             xmlns:lvc="clr-namespace:LiveChartsCore.SkiaSharpView.WPF;assembly=LiveChartsCore.SkiaSharpView.WPF"
+             mc:Ignorable="d" 
+             d:DesignHeight="700" d:DesignWidth="1000">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <Grid>
+            <DockPanel>
+            <!-- Header with Filters -->
+            <Border DockPanel.Dock="Top" Background="White" CornerRadius="12" Padding="20" Margin="0,0,0,25" BorderBrush="#E2E8F0" BorderThickness="1">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    
+                    <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                        <TextBlock Text="Resumen de Gastos y Ventas" FontSize="26" FontWeight="Bold" Foreground="#0F766E"/>
+                        <TextBlock Text="Monitoreo mensual de ingresos, egresos y resultado final." FontSize="13" Foreground="#64748B" Margin="0,2,0,0"/>
+                    </StackPanel>
+
+                    <WrapPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,10,0,0">
+                        <StackPanel Margin="0,0,20,10" VerticalAlignment="Bottom">
+                            <TextBlock Text="Inventario Inicial (Activos)" FontSize="12" FontWeight="SemiBold" Foreground="#64748B" Margin="0,0,0,4"/>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBox Text="{Binding InventarioInicial, UpdateSourceTrigger=PropertyChanged}" Width="100" VerticalContentAlignment="Center" Margin="0,0,5,0" Padding="4,2"/>
+                                <Button Content="Guardar" Command="{Binding SaveInventarioCommand}" Padding="10,4" Background="#0F766E" Foreground="White" BorderThickness="0" Cursor="Hand" ToolTip="Guardar inventario inicial para el mes de la fecha 'Desde'"/>
+                            </StackPanel>
+                        </StackPanel>
+
+                        <StackPanel Margin="0,0,10,10">
+                            <TextBlock Text="Desde" FontSize="12" FontWeight="SemiBold" Foreground="#64748B" Margin="0,0,0,4"/>
+                            <DatePicker SelectedDate="{Binding FilterStartDate}" Width="120"/>
+                        </StackPanel>
+
+                        <StackPanel Margin="0,0,10,10">
+                            <TextBlock Text="Hasta" FontSize="12" FontWeight="SemiBold" Foreground="#64748B" Margin="0,0,0,4"/>
+                            <DatePicker SelectedDate="{Binding FilterEndDate}" Width="120"/>
+                        </StackPanel>
+                    </WrapPanel>
+                </Grid>
+            </Border>
+
+            <!-- Main Metric Cards -->
+            <UniformGrid DockPanel.Dock="Top" Columns="3" Margin="0,0,0,25">
+                <!-- Ventas -->
+                <Border Background="White" CornerRadius="12" Margin="0,0,10,0" Padding="20" BorderBrush="#E2E8F0" BorderThickness="1">
+                    <StackPanel>
+                        <TextBlock Text="Total Ventas (+)" Foreground="#64748B" FontSize="14" FontWeight="SemiBold"/>
+                        <TextBlock Text="{Binding TotalVentas, StringFormat=\{0:C0\}}" FontSize="28" FontWeight="Bold" Foreground="#10B981" Margin="0,5,0,0"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Compras -->
+                <Border Background="White" CornerRadius="12" Margin="10,0,10,0" Padding="20" BorderBrush="#E2E8F0" BorderThickness="1">
+                    <StackPanel>
+                        <TextBlock Text="Total Compras (-)" Foreground="#64748B" FontSize="14" FontWeight="SemiBold"/>
+                        <TextBlock Text="{Binding TotalCompras, StringFormat=\{0:C0\}}" FontSize="28" FontWeight="Bold" Foreground="#F59E0B" Margin="0,5,0,0"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Gastos -->
+                <Border Background="White" CornerRadius="12" Margin="10,0,0,0" Padding="20" BorderBrush="#E2E8F0" BorderThickness="1">
+                    <StackPanel>
+                        <TextBlock Text="Total Gastos/Sueldos (-)" Foreground="#64748B" FontSize="14" FontWeight="SemiBold"/>
+                        <TextBlock Text="{Binding TotalGastos, StringFormat=\{0:C0\}}" FontSize="28" FontWeight="Bold" Foreground="#EF4444" Margin="0,5,0,0"/>
+                    </StackPanel>
+                </Border>
+            </UniformGrid>
+            <!-- Balance and Final Result -->
+            <Grid DockPanel.Dock="Top">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="1*"/>
+                    <ColumnDefinition Width="1*"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- Left Column: Balance Summary -->
+                <Border Grid.Column="0" Background="White" CornerRadius="12" Padding="25" Margin="0,0,10,0" BorderBrush="#E2E8F0" BorderThickness="1">
+                    <DockPanel>
+                        <TextBlock Text="Desglose Financiero" DockPanel.Dock="Top" FontSize="18" FontWeight="Bold" Foreground="#0F766E" Margin="0,0,0,20"/>
+                        
+                        <StackPanel>
+                            <Grid Margin="0,5">
+                                <TextBlock Text="Total Ventas" FontSize="14" Foreground="#1E293B"/>
+                                <TextBlock Text="{Binding TotalVentas, StringFormat=\{0:C0\}}" FontSize="14" FontWeight="Bold" Foreground="#10B981" HorizontalAlignment="Right"/>
+                            </Grid>
+                            <Separator Background="#E2E8F0"/>
+
+                            <Grid Margin="0,5">
+                                <TextBlock Text="Inventario Mes Anterior" FontSize="14" Foreground="#1E293B"/>
+                                <TextBlock Text="{Binding InventarioInicial, StringFormat=\{0:C0\}}" FontSize="14" FontWeight="Bold" Foreground="#10B981" HorizontalAlignment="Right"/>
+                            </Grid>
+                            <Separator Background="#E2E8F0"/>
+                            
+                            <Grid Margin="0,5">
+                                <TextBlock Text="Total Ingresos (Ventas + Inv.)" FontSize="14" Foreground="#1E293B"/>
+                                <TextBlock Text="{Binding TotalIngresos, StringFormat=\{0:C0\}}" FontSize="14" FontWeight="Bold" Foreground="#10B981" HorizontalAlignment="Right"/>
+                            </Grid>
+                            <Separator Background="#E2E8F0"/>
+                            
+                            <Grid Margin="0,5">
+                                <TextBlock Text="Total Egresos (Compras + Gastos)" FontSize="14" Foreground="#1E293B"/>
+                                <TextBlock Text="{Binding TotalEgresos, StringFormat=\{0:C0\}}" FontSize="14" FontWeight="Bold" Foreground="#EF4444" HorizontalAlignment="Right"/>
+                            </Grid>
+                            
+                            <StackPanel Margin="0,15,0,0">
+                                <TextBlock Text="* Este resumen acumula las ventas del local, compras a proveedores, honorarios, anticipos, sueldos e impuestos del mes en curso." FontSize="11" Foreground="#94A3B8" TextWrapping="Wrap" FontStyle="Italic"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+
+                <!-- Right Column: Final Result -->
+                <Border Grid.Column="1" CornerRadius="12" Padding="25" Margin="10,0,0,0" BorderThickness="1" Background="#F8FAFC" BorderBrush="#E2E8F0">
+                    <Grid>
+                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                            <TextBlock Text="RESULTADO NETO DEL MES" FontSize="14" FontWeight="Bold" Foreground="#64748B" HorizontalAlignment="Center"/>
+                            <TextBlock Text="Balance General" FontSize="13" Foreground="#94A3B8" HorizontalAlignment="Center" Margin="0,2,0,15"/>
+
+                            <!-- Calculation Explanation -->
+                            <TextBlock Text="Total Ingresos - Total Egresos" FontSize="12" Foreground="#94A3B8" HorizontalAlignment="Center" Margin="0,0,0,20" FontStyle="Italic"/>
+                            
+                            <TextBlock Text="{Binding ResultadoNeto, StringFormat=\{0:C0\}}" FontSize="42" FontWeight="Bold" HorizontalAlignment="Center" Foreground="#0F766E"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <!-- Gráficos (Pie Charts) -->
+            <UniformGrid DockPanel.Dock="Top" Columns="2" Margin="0,25,0,0">
+                <Border Background="White" CornerRadius="12" Padding="20" Margin="0,0,10,0" BorderBrush="#E2E8F0" BorderThickness="1">
+                    <DockPanel>
+                        <TextBlock Text="Distribución de Ingresos" DockPanel.Dock="Top" FontSize="16" FontWeight="SemiBold" Foreground="#0F766E" Margin="0,0,0,10" HorizontalAlignment="Center"/>
+                        <lvc:PieChart Series="{Binding SeriesIngresos}" Height="250" LegendPosition="Right" />
+                    </DockPanel>
+                </Border>
+                <Border Background="White" CornerRadius="12" Padding="20" Margin="10,0,0,0" BorderBrush="#E2E8F0" BorderThickness="1">
+                    <DockPanel>
+                        <TextBlock Text="Distribución de Egresos" DockPanel.Dock="Top" FontSize="16" FontWeight="SemiBold" Foreground="#0F766E" Margin="0,0,0,10" HorizontalAlignment="Center"/>
+                        <lvc:PieChart Series="{Binding SeriesEgresos}" Height="250" LegendPosition="Right" />
+                    </DockPanel>
+                </Border>
+            </UniformGrid>
+
+            <!-- Detailed Transactions List -->
+            <Border Background="White" CornerRadius="12" Padding="20" Margin="0,25,0,0" BorderBrush="#E2E8F0" BorderThickness="1">
+                <DockPanel>
+                    <TextBlock Text="Detalle de Movimientos" DockPanel.Dock="Top" FontSize="18" FontWeight="Bold" Foreground="#0F766E" Margin="0,0,0,15"/>
+                    <DataGrid ItemsSource="{Binding Transactions}" AutoGenerateColumns="False" IsReadOnly="True" MaxHeight="300">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Fecha" Binding="{Binding Date, StringFormat=dd/MM/yyyy}" Width="Auto" MinWidth="100"/>
+                            <DataGridTextColumn Header="Tipo" Binding="{Binding Type}" Width="Auto" MinWidth="120"/>
+                            <DataGridTextColumn Header="Concepto" Binding="{Binding Concept}" Width="*" MinWidth="150"/>
+                            <DataGridTextColumn Header="Monto" Binding="{Binding Amount, StringFormat=\{0:C0\}}" Width="Auto" MinWidth="110"/>
+                            <DataGridTextColumn Header="Notas" Binding="{Binding Notes}" Width="*" MinWidth="150"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </Border>
+        </DockPanel>
+    </Grid>
+    </ScrollViewer>
+</UserControl>
